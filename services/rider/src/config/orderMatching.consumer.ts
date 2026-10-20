@@ -1,6 +1,7 @@
 import axios from "axios";
 import { getChannel } from "./rabbitmq.js";
 import { Rider } from "../model/Rider.js";
+import { calculateRoadDistancesForCandidates } from "../utils/googleRoutes.js";
 
 const OFFER_TIMEOUT_MS = 20000; // 20 seconds per rider
 const MAX_RADIUS_METERS = 5000; // Strictly 5 km radius limit
@@ -207,10 +208,64 @@ export const processSequentialRiderMatching = async (data: {
   console.log(`======================================================`);
 
   const attemptedRiderIds = new Set<string>();
-  let round = 1;
 
   try {
-    while (true) {
+    const CANDIDATE_LIMIT = 10;
+
+    console.log(
+      `[Matching] Step 1: Querying up to ${CANDIDATE_LIMIT} available & verified candidate riders near restaurant via MongoDB 2dsphere...`
+    );
+
+    const candidateRiders = await Rider.find({
+      isAvailble: true,
+      isVerified: true,
+      location: {
+        $near: {
+          $geometry: {
+            type: "Point",
+            coordinates: restaurantCoords,
+          },
+          $maxDistance: MAX_RADIUS_METERS,
+        },
+      },
+    }).limit(CANDIDATE_LIMIT);
+
+    if (!candidateRiders || candidateRiders.length === 0) {
+      console.log(
+        `[Matching] No eligible available riders found within 5 km for order ${orderId}.`
+      );
+      await markOrderAsDelayed(orderId);
+      return;
+    }
+
+    console.log(
+      `[Matching] Found ${candidateRiders.length} candidate rider(s) via 2dsphere within 5 km.`
+    );
+    console.log(
+      `[Matching] Step 2: Calling Google Routes API server-side to calculate actual road distance & duration...`
+    );
+
+    const rankedCandidates = await calculateRoadDistancesForCandidates(
+      restaurantCoords,
+      candidateRiders
+    );
+
+    console.log(
+      `[Matching] Candidate riders ranked by actual road distance:`
+    );
+    rankedCandidates.forEach((item, index) => {
+      const km = (item.roadDistanceMeters / 1000).toFixed(2);
+      const mins = Math.round(item.durationSeconds / 60);
+      console.log(
+        `  ${index + 1}. Rider ${item.candidate._id} (User: ${item.candidate.userId}) - Road distance: ${km} km (${item.roadDistanceMeters}m), Duration: ~${mins} min${item.isFallback ? " [FALLBACK]" : ""}`
+      );
+    });
+
+    console.log(
+      `[Matching] Step 3: Sequentially dispatching offer to candidates sorted by actual road distance...`
+    );
+
+    for (let i = 0; i < rankedCandidates.length; i++) {
       if (session.isAssigned) {
         console.log(
           `[Matching] Order ${orderId} is assigned. Stopping matching loop.`
@@ -218,39 +273,26 @@ export const processSequentialRiderMatching = async (data: {
         break;
       }
 
-      console.log(
-        `\n[Matching] Round ${round} | Radius: 5 km | Attempted riders: ${attemptedRiderIds.size}`
-      );
+      const candidateItem = rankedCandidates[i];
+      if (!candidateItem) continue;
 
-      // Fresh query for nearest eligible unattempted rider within 5 km
-      const candidate = await Rider.findOne({
-        isAvailble: true,
-        isVerified: true,
-        _id: { $nin: Array.from(attemptedRiderIds) },
-        location: {
-          $near: {
-            $geometry: {
-              type: "Point",
-              coordinates: restaurantCoords,
-            },
-            $maxDistance: MAX_RADIUS_METERS,
-          },
-        },
-      });
+      const candidate = candidateItem.candidate;
+      const candidateRiderId = candidate._id.toString();
 
-      if (!candidate) {
+      const freshRider = await Rider.findById(candidate._id);
+      if (!freshRider || !freshRider.isAvailble) {
         console.log(
-          `[Matching] No more eligible unattempted riders found within 5 km for order ${orderId}.`
+          `[Matching] Rider ${candidateRiderId} is no longer available. Skipping to next candidate.`
         );
-        break;
+        continue;
       }
 
-      const candidateRiderId = candidate._id.toString();
       session.currentRiderId = candidateRiderId;
       attemptedRiderIds.add(candidateRiderId);
 
+      const km = (candidateItem.roadDistanceMeters / 1000).toFixed(2);
       console.log(
-        `[Matching] Selected nearest eligible rider: ${candidateRiderId} (userId: ${candidate.userId}, phone: ${candidate.phoneNumber})`
+        `\n[Matching] Round ${i + 1} | Offering to rider ${i + 1}/${rankedCandidates.length}: ${candidateRiderId} (userId: ${candidate.userId}, road distance: ${km} km)`
       );
 
       let offerSent = false;
@@ -271,7 +313,6 @@ export const processSequentialRiderMatching = async (data: {
         console.log(
           `[Matching] Notification failed for rider ${candidateRiderId}. Moving to next candidate immediately.`
         );
-        round++;
         continue;
       }
 
@@ -300,8 +341,6 @@ export const processSequentialRiderMatching = async (data: {
           `[Matching] 20-second offer timeout expired for rider ${candidateRiderId}. Querying next nearest rider...`
         );
       }
-
-      round++;
     }
 
     if (!session.isAssigned) {
