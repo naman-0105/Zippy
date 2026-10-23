@@ -119,7 +119,7 @@ export interface IOrder {
     | "cancelled"
     | "delayed";
 
-  paymentMethod: "razorpay";
+  paymentMethod: "razorpay" | "cod";
   paymentStatus: "pending" | "paid" | "failed";
 
   deliveryOtp?: string;

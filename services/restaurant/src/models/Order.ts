@@ -42,15 +42,16 @@ export interface IOrder extends Document {
     | "cancelled"
     | "delayed";
 
-  paymentMethod: "razorpay";
+  paymentMethod: "razorpay" | "cod";
   paymentStatus: "pending" | "paid" | "failed";
+  razorpayOrderId?: string | null;
 
   deliveryOtp: string;
   deliveryOtpVerified: boolean;
   deliveryOtpVerifiedAt: Date | null;
   deliveredAt: Date | null;
 
-  expiresAt: Date;
+  expiresAt?: Date | null;
 
   createdAt: Date;
   updatedAt: Date;
@@ -135,9 +136,13 @@ const OrderSchema = new Schema<IOrder>(
 
     paymentMethod: {
       type: String,
-      enum: ["razorpay"],
+      enum: ["razorpay", "cod"],
       default: "razorpay",
       required: true,
+    },
+    razorpayOrderId: {
+      type: String,
+      default: null,
     },
 
     paymentStatus: {

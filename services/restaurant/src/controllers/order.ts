@@ -1,4 +1,5 @@
 import axios from "axios";
+import mongoose from "mongoose";
 import { AuthenticatedRequest } from "../middlewares/isAuth.js";
 import TryCatch from "../middlewares/trycatch.js";
 import Address from "../models/Address.js";
@@ -128,6 +129,45 @@ export const createOrder = TryCatch(async (req: AuthenticatedRequest, res) => {
 
   const deliveryOtp = Math.floor(1000 + Math.random() * 9000).toString();
 
+  const isCod = paymentMethod === "cod";
+
+  if (!isCod) {
+    const existingPendingOrder = await Order.findOne({
+      userId: user._id.toString(),
+      restaurantId: restaurantId.toString(),
+      addressId: address._id.toString(),
+      paymentStatus: "pending",
+      status: "placed",
+      totalAmount,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (existingPendingOrder) {
+      const isSameItems =
+        existingPendingOrder.items.length === orderItems.length &&
+        existingPendingOrder.items.every((it, idx) => {
+          const item = orderItems[idx];
+          return (
+            item &&
+            it.itemId.toString() === item.itemId.toString() &&
+            it.quauntity === item.quauntity &&
+            it.price === item.price
+          );
+        });
+
+      if (isSameItems) {
+        existingPendingOrder.expiresAt = expiresAt;
+        await existingPendingOrder.save();
+
+        return res.json({
+          message: "Order created successfully",
+          orderId: existingPendingOrder._id.toString(),
+          amount: existingPendingOrder.totalAmount,
+        });
+      }
+    }
+  }
+
   const order = await Order.create({
     userId: user._id.toString(),
     restaurantId: restaurantId.toString(),
@@ -155,10 +195,58 @@ export const createOrder = TryCatch(async (req: AuthenticatedRequest, res) => {
     deliveryOtpVerified: false,
     deliveryOtpVerifiedAt: null,
     deliveredAt: null,
-    expiresAt,
+    expiresAt: isCod ? null : expiresAt,
   });
 
-  await Cart.deleteMany({ userId: user._id });
+  if (isCod) {
+    for (const item of orderItems) {
+      const userObjectId = mongoose.Types.ObjectId.isValid(user._id)
+        ? new mongoose.Types.ObjectId(user._id)
+        : user._id;
+      const itemObjectId = mongoose.Types.ObjectId.isValid(item.itemId)
+        ? new mongoose.Types.ObjectId(item.itemId)
+        : item.itemId;
+
+      const cartItem = await Cart.findOne({
+        $or: [
+          { userId: userObjectId, itemId: itemObjectId },
+          { userId: user._id, itemId: item.itemId },
+        ],
+      });
+
+      if (cartItem) {
+        if (cartItem.quauntity <= item.quauntity) {
+          await Cart.deleteOne({ _id: cartItem._id });
+        } else {
+          cartItem.quauntity -= item.quauntity;
+          await cartItem.save();
+        }
+      }
+    }
+
+    try {
+      await axios.post(
+        `${process.env.REALTIME_SERVICE}/api/v1/internal/emit`,
+        {
+          event: "order:new",
+          room: `restaurant:${order.restaurantId}`,
+          payload: {
+            orderId: order._id,
+          },
+        },
+        {
+          headers: {
+            "x-internal-key": process.env.INTERNAL_SERVICE_KEY,
+          },
+        }
+      );
+    } catch (err: any) {
+      console.error("Socket emit error for COD order:", err?.message);
+    }
+  }
+
+  // NOTE: For online payment (Razorpay), do NOT clear cart here.
+  // The cart is preserved until payment is verified and confirmed.
 
   res.json({
     message: "Order created successfully",
@@ -166,6 +254,90 @@ export const createOrder = TryCatch(async (req: AuthenticatedRequest, res) => {
     amount: totalAmount,
   });
 });
+
+export const markOrderAsPaidAndClearCart = async (orderId: string) => {
+  const existingOrder = await Order.findById(orderId);
+  if (!existingOrder) {
+    return { success: false, notFound: true, alreadyPaid: false };
+  }
+
+  if (existingOrder.paymentStatus === "paid") {
+    return { success: true, alreadyPaid: true, order: existingOrder };
+  }
+
+  const order = await Order.findOneAndUpdate(
+    {
+      _id: orderId,
+      paymentStatus: { $ne: "paid" },
+    },
+    {
+      $set: {
+        paymentStatus: "paid",
+        status: "placed",
+      },
+      $unset: {
+        expiresAt: 1,
+      },
+    },
+    { new: true }
+  );
+
+  if (!order) {
+    const updated = await Order.findById(orderId);
+    return { success: true, alreadyPaid: true, order: updated };
+  }
+
+  console.log("✅ Order marked as paid and confirmed:", order._id);
+
+  if (order.items && order.items.length > 0) {
+    for (const item of order.items) {
+      const userObjectId = mongoose.Types.ObjectId.isValid(order.userId)
+        ? new mongoose.Types.ObjectId(order.userId)
+        : order.userId;
+      const itemObjectId = mongoose.Types.ObjectId.isValid(item.itemId)
+        ? new mongoose.Types.ObjectId(item.itemId)
+        : item.itemId;
+
+      const cartItem = await Cart.findOne({
+        $or: [
+          { userId: userObjectId, itemId: itemObjectId },
+          { userId: order.userId, itemId: item.itemId },
+        ],
+      });
+
+      if (cartItem) {
+        if (cartItem.quauntity <= item.quauntity) {
+          await Cart.deleteOne({ _id: cartItem._id });
+        } else {
+          cartItem.quauntity -= item.quauntity;
+          await cartItem.save();
+        }
+      }
+    }
+  }
+
+  try {
+    await axios.post(
+      `${process.env.REALTIME_SERVICE}/api/v1/internal/emit`,
+      {
+        event: "order:new",
+        room: `restaurant:${order.restaurantId}`,
+        payload: {
+          orderId: order._id,
+        },
+      },
+      {
+        headers: {
+          "x-internal-key": process.env.INTERNAL_SERVICE_KEY,
+        },
+      }
+    );
+  } catch (err: any) {
+    console.error("Socket emit error for paid order:", err?.message);
+  }
+
+  return { success: true, alreadyPaid: false, order };
+};
 
 export const fetchOrderForPayment = TryCatch(async (req, res) => {
   if (req.headers["x-internal-key"] !== process.env.INTERNAL_SERVICE_KEY) {
@@ -192,6 +364,49 @@ export const fetchOrderForPayment = TryCatch(async (req, res) => {
     orderId: order._id,
     amount: order.totalAmount,
     currency: "INR",
+    razorpayOrderId: order.razorpayOrderId || null,
+  });
+});
+
+export const storeRazorpayOrderId = TryCatch(async (req, res) => {
+  if (req.headers["x-internal-key"] !== process.env.INTERNAL_SERVICE_KEY) {
+    return res.status(403).json({
+      message: "Forbidden",
+    });
+  }
+
+  const { razorpayOrderId } = req.body;
+  const order = await Order.findByIdAndUpdate(
+    req.params.orderId,
+    { razorpayOrderId },
+    { new: true }
+  );
+
+  if (!order) {
+    return res.status(404).json({ message: "Order not found" });
+  }
+
+  res.json({ success: true, orderId: order._id, razorpayOrderId });
+});
+
+export const internalPaymentSuccess = TryCatch(async (req, res) => {
+  if (req.headers["x-internal-key"] !== process.env.INTERNAL_SERVICE_KEY) {
+    return res.status(403).json({
+      message: "Forbidden",
+    });
+  }
+
+  const { orderId } = req.body;
+  if (!orderId) {
+    return res.status(400).json({ message: "orderId is required" });
+  }
+
+  const order = await markOrderAsPaidAndClearCart(orderId);
+
+  res.json({
+    success: true,
+    message: "Payment processed and cart updated",
+    order,
   });
 });
 

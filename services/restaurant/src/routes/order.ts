@@ -13,11 +13,15 @@ import {
   verifyDeliveryOtp,
   getOrderInternalStatus,
   markOrderDelayed,
+  internalPaymentSuccess,
+  storeRazorpayOrderId,
 } from "../controllers/order.js";
 
 const router = express.Router();
 
 router.get("/myorder", isAuth, getMyOrders);
+router.post("/internal/payment-success", internalPaymentSuccess);
+router.put("/internal/razorpay-order/:orderId", storeRazorpayOrderId);
 router.get("/internal/status/:orderId", getOrderInternalStatus);
 router.put("/internal/delayed/:orderId", markOrderDelayed);
 router.get("/:id", isAuth, fetchSingleOrder);
