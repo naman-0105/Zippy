@@ -10,12 +10,14 @@ import axios from "axios";
 
 axios.defaults.withCredentials = true;
 
-export const authService = import.meta.env.VITE_AUTH_SERVICE;
-export const restaurantService = import.meta.env.VITE_RESTAURANT_SERVICE;
-export const utilsService = import.meta.env.VITE_UTILS_SERVICE;
-export const realtimeService = import.meta.env.VITE_REALTIME_SERVICE;
-export const riderService = import.meta.env.VITE_RIDER_SERVICE;
-export const adminService = import.meta.env.VITE_ADMIN_SERVICE;
+const apiUrl = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+export const authService = apiUrl;
+export const restaurantService = apiUrl;
+export const utilsService = apiUrl;
+export const realtimeService = apiUrl;
+export const riderService = apiUrl;
+export const adminService = apiUrl;
 
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 

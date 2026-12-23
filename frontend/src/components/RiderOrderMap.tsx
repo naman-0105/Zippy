@@ -4,8 +4,7 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet-routing-machine";
-import axios from "axios";
-import { realtimeService } from "../main";
+import { useSocket } from "../context/SocketContext";
 import { BiNavigation } from "react-icons/bi";
 
 declare module "leaflet" {
@@ -68,6 +67,7 @@ const Routing = ({
 };
 
 const RiderOrderMap = ({ order }: Props) => {
+  const { socket } = useSocket();
   const [riderLocation, setRiderLocation] = useState<[number, number] | null>(
     null
   );
@@ -98,21 +98,11 @@ const RiderOrderMap = ({ order }: Props) => {
 
           setRiderLocation([latitude, longitude]);
 
-          axios
-            .post(
-              `${realtimeService}/api/v1/internal/emit`,
-              {
-                event: "rider:location",
-                room: `user:${order.userId}`,
-                payload: { latitude, longitude },
-              },
-              {
-                headers: {
-                  "x-internal-key": import.meta.env.VITE_INTERNAL_SERVICE_KEY,
-                },
-              }
-            )
-            .catch(() => {});
+          socket?.emit("rider:location", {
+            orderId: order._id,
+            latitude,
+            longitude,
+          });
         },
         (err) => console.log("Rider Map Location:", err),
         {
@@ -130,7 +120,7 @@ const RiderOrderMap = ({ order }: Props) => {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [order.userId]);
+  }, [order._id, socket]);
 
   if (!riderLocation) {
     return (
