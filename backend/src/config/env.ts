@@ -21,6 +21,7 @@ export const env = {
   redisUrl: (process.env.REDIS_URL || "").trim(),
 
   jwtSecret: process.env.JWT_SEC || "",
+  jwtRefreshSecret: process.env.JWT_REFRESH_SEC || "",
 
   googleClientId: process.env.GOOGLE_CLIENT_ID || "",
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
