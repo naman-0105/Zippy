@@ -33,9 +33,16 @@ interface IRider {
   };
 }
 
+const DEMO_RIDER_EMAIL = "rider@zippy.demo";
+const DEMO_RIDER_COORDS = {
+  latitude: 13.5558,
+  longitude: 80.0272,
+};
+
 const RiderDashboard = () => {
   const { user } = useAppData();
   const { socket } = useSocket();
+  const isDemoRider = user?.email === DEMO_RIDER_EMAIL;
 
   const [profile, setProfile] = useState<IRider | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,7 +73,7 @@ const RiderDashboard = () => {
   };
 
   useEffect(() => {
-    if (!profile?.isAvailble) {
+    if (!profile?.isAvailble || isDemoRider) {
       return;
     }
     if (!navigator.geolocation) {
@@ -105,7 +112,7 @@ const RiderDashboard = () => {
     return () => {
       navigator.geolocation.clearWatch(watchId);
     };
-  }, [profile?.isAvailble]);
+  }, [profile?.isAvailble, isDemoRider]);
 
   useEffect(() => {
     if (!socket) return;
@@ -165,6 +172,39 @@ const RiderDashboard = () => {
   }, []);
 
   const toggleAvailiblity = async () => {
+    const submitToggle = async (latitude: number, longitude: number) => {
+      try {
+        await axios.patch(`${riderService}/api/rider/toggle`, {
+          isAvailble: !profile?.isAvailble,
+          latitude,
+          longitude,
+        });
+
+        const goingOnline = !profile?.isAvailble;
+        toast.success(
+          goingOnline
+            ? "You are now Online and ready for orders!"
+            : "You are now Offline"
+        );
+        fetchProfile();
+      } catch (error: any) {
+        toast.error(
+          error.response?.data?.message || "Failed to toggle status"
+        );
+      } finally {
+        setToggling(false);
+      }
+    };
+
+    if (isDemoRider) {
+      setToggling(true);
+      await submitToggle(
+        DEMO_RIDER_COORDS.latitude,
+        DEMO_RIDER_COORDS.longitude
+      );
+      return;
+    }
+
     if (!navigator.geolocation) {
       toast.error("Location access is required to go online");
       return;
@@ -175,28 +215,7 @@ const RiderDashboard = () => {
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { latitude, longitude } = pos.coords;
-
-        try {
-          await axios.patch(`${riderService}/api/rider/toggle`, {
-            isAvailble: !profile?.isAvailble,
-            latitude,
-            longitude,
-          });
-
-          const goingOnline = !profile?.isAvailble;
-          toast.success(
-            goingOnline
-              ? "You are now Online and ready for orders!"
-              : "You are now Offline"
-          );
-          fetchProfile();
-        } catch (error: any) {
-          toast.error(
-            error.response?.data?.message || "Failed to toggle status"
-          );
-        } finally {
-          setToggling(false);
-        }
+        await submitToggle(latitude, longitude);
       },
       () => {
         setToggling(false);

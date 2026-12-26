@@ -37,6 +37,7 @@ const Restaurant = () => {
   }, []);
 
   const [menuItems, setMenuItems] = useState<IMenuItem[]>([]);
+  const [editingItem, setEditingItem] = useState<IMenuItem | null>(null);
 
   const fetchMenuItems = async (restaurantId: string) => {
     try {
@@ -124,30 +125,46 @@ const Restaurant = () => {
 
         {tab === "menu" && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-6">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  Menu Items ({menuItems.length})
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Manage dishes and live availability for customers.
-                </p>
-              </div>
+            {editingItem ? (
+              <AddMenuItem
+                editingItem={editingItem}
+                onCancel={() => setEditingItem(null)}
+                onItemUpdated={(updated) => {
+                  setMenuItems((prev) =>
+                    prev.map((it) => (it._id === updated._id ? updated : it))
+                  );
+                  setEditingItem(null);
+                }}
+              />
+            ) : (
+              <>
+                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">
+                      Menu Items ({menuItems.length})
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Manage dishes and live availability for customers.
+                    </p>
+                  </div>
 
-              <button
-                type="button"
-                onClick={() => setTab("add-item")}
-                className="rounded-xl bg-orange-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-orange-700 shadow-xs transition"
-              >
-                Add Item
-              </button>
-            </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab("add-item")}
+                    className="rounded-xl bg-orange-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-orange-700 shadow-xs transition"
+                  >
+                    Add Item
+                  </button>
+                </div>
 
-            <MenuItems
-              items={menuItems}
-              onItemDeleted={() => fetchMenuItems(restaurant._id)}
-              isSeller={true}
-            />
+                <MenuItems
+                  items={menuItems}
+                  onItemDeleted={() => fetchMenuItems(restaurant._id)}
+                  onEditItem={(item) => setEditingItem(item)}
+                  isSeller={true}
+                />
+              </>
+            )}
           </div>
         )}
 

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { IMenuItem } from "../types";
 import { FiEyeOff } from "react-icons/fi";
 import { BsCartPlus, BsEye } from "react-icons/bs";
-import { BiTrash } from "react-icons/bi";
+import { BiEditAlt, BiTrash } from "react-icons/bi";
 import { VscLoading } from "react-icons/vsc";
 import axios from "axios";
 import { restaurantService } from "../main";
@@ -12,10 +12,16 @@ import { useAppData } from "../context/AppContext";
 interface MenuItemsProps {
   items: IMenuItem[];
   onItemDeleted: () => void;
+  onEditItem?: (item: IMenuItem) => void;
   isSeller: boolean;
 }
 
-const MenuItems = ({ items, onItemDeleted, isSeller }: MenuItemsProps) => {
+const MenuItems = ({
+  items,
+  onItemDeleted,
+  onEditItem,
+  isSeller,
+}: MenuItemsProps) => {
   const [loadingItemId, setLoadingItemId] = useState<string | null>(null);
 
   const handleDelete = async (itemId: string) => {
@@ -126,9 +132,29 @@ const MenuItems = ({ items, onItemDeleted, isSeller }: MenuItemsProps) => {
 
               {isSeller && (
                 <div className="flex items-center gap-1.5">
+                  {onEditItem && (
+                    <button
+                      type="button"
+                      onClick={() => onEditItem(item)}
+                      aria-label={`Edit ${item.name}`}
+                      title="Edit item"
+                      className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-600 transition"
+                    >
+                      <BiEditAlt size={15} />
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => toggleAvailiblity(item._id)}
+                    aria-label={
+                      item.isAvailable
+                        ? `Mark ${item.name} unavailable`
+                        : `Mark ${item.name} available`
+                    }
+                    title={
+                      item.isAvailable ? "Mark unavailable" : "Mark available"
+                    }
                     className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-600 transition"
                   >
                     {item.isAvailable ? (
