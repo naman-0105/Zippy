@@ -3,6 +3,7 @@ import { RiderMatch, IRiderMatch } from "./riderMatch.model.js";
 import { calculateRoadDistancesForCandidates } from "./googleRoutes.js";
 import {
   getOrderMatchingEligibility,
+  getOrderOfferPreview,
   markOrderDelayed,
 } from "../order/order.service.js";
 import { emitToUser } from "../../realtime/socket.js";
@@ -223,9 +224,22 @@ export const processRiderMatchingRound = async (
       return { action: "state_changed_concurrently" };
     }
 
+    const preview = await getOrderOfferPreview(orderId);
+
     emitToUser(candidate.userId, "order:available", {
       orderId,
       restaurantId,
+      offerExpiresAt: offerExpiresAt.toISOString(),
+      ...(preview ?? {}),
+      ...(!candidate.isFallback
+        ? {
+            pickupDistanceKm: +(candidate.roadDistanceMeters / 1000).toFixed(2),
+            pickupDurationMin: Math.max(
+              1,
+              Math.round(candidate.durationSeconds / 60)
+            ),
+          }
+        : {}),
     });
 
     await scheduleNextRound(

@@ -85,6 +85,7 @@ export interface IOrder {
   riderPhone: number | null;
   riderName: string | null;
   distance: number;
+  deliveryDistanceKm?: number;
   riderAmount: number;
 
   items: {

@@ -56,45 +56,36 @@ const RiderHeader = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur-xs">
+      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
         <div className="flex items-center gap-2">
-          <span className="text-lg font-black tracking-tight text-slate-900">
-            Zippy
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-600 text-sm font-extrabold text-white">
+            Z
           </span>
-          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
+          <span className="text-lg font-black tracking-tight text-stone-900">
+            Zippy<span className="text-orange-600">.</span>
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-md border border-orange-200 bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-700">
             <BiCycling className="h-3.5 w-3.5" />
             Rider
           </span>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={unlockAudio}
-            title={audioUnlocked ? "Sound alerts enabled" : "Enable sound alerts"}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 text-sm transition-colors"
-          >
-            {audioUnlocked ? (
-              <BiVolumeFull className="h-4 w-4" />
-            ) : (
-              <BiVolumeMute className="h-4 w-4 text-slate-400" />
-            )}
-          </button>
-
+        <div className="flex items-center gap-2 sm:gap-2.5">
           {profile?.isVerified && !hasActiveOrder && (
             <button
+              type="button"
               onClick={toggleAvailiblity}
               disabled={toggling}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-50 ${
+              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
                 profile.isAvailble
-                  ? "bg-slate-900 text-white hover:bg-slate-800"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                  : "border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100"
               }`}
             >
               <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  profile.isAvailble ? "bg-emerald-400" : "bg-slate-400"
+                className={`h-2 w-2 rounded-full ${
+                  profile.isAvailble ? "bg-emerald-500" : "bg-stone-400"
                 }`}
               />
               <span>
@@ -108,17 +99,35 @@ const RiderHeader = ({
           )}
 
           {hasActiveOrder && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-xs font-semibold text-orange-700">
+              <span className="h-2 w-2 rounded-full bg-orange-500" />
               On Delivery
             </span>
           )}
+
+          <button
+            type="button"
+            onClick={unlockAudio}
+            title={audioUnlocked ? "Sound alerts enabled" : "Enable sound alerts"}
+            aria-label={audioUnlocked ? "Sound alerts enabled" : "Enable sound alerts"}
+            className={`flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+              audioUnlocked
+                ? "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                : "border-stone-200 bg-stone-50 text-stone-400 hover:bg-stone-100 hover:text-stone-600"
+            }`}
+          >
+            {audioUnlocked ? (
+              <BiVolumeFull className="h-4 w-4" />
+            ) : (
+              <BiVolumeMute className="h-4 w-4" />
+            )}
+          </button>
 
           <div className="relative">
             <button
               type="button"
               onClick={() => setMenuOpen(!menuOpen)}
-              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-1 hover:bg-slate-50 transition-colors"
+              className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white p-1 pr-2 hover:bg-stone-50 transition"
             >
               <img
                 src={
@@ -127,9 +136,9 @@ const RiderHeader = ({
                   "https://cdn-icons-png.flaticon.com/512/149/149071.png"
                 }
                 alt="Rider"
-                className="h-6 w-6 rounded-md object-cover bg-slate-100"
+                className="h-6 w-6 rounded-md object-cover bg-stone-100"
               />
-              <span className="hidden sm:inline-block max-w-[90px] truncate text-xs font-medium text-slate-700">
+              <span className="hidden sm:inline-block max-w-[100px] truncate text-xs font-semibold text-stone-700">
                 {user?.name || "Rider"}
               </span>
             </button>
@@ -140,25 +149,25 @@ const RiderHeader = ({
                   className="fixed inset-0 z-40"
                   onClick={() => setMenuOpen(false)}
                 />
-                <div className="absolute right-0 top-full mt-2 z-50 w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
-                  <div className="border-b border-slate-100 pb-2.5">
-                    <p className="font-bold text-slate-800 text-xs truncate">
+                <div className="absolute right-0 top-full mt-2 z-50 w-56 rounded-xl border border-stone-200 bg-white p-3 shadow-lg">
+                  <div className="border-b border-stone-100 pb-2.5">
+                    <p className="font-bold text-stone-800 text-xs truncate">
                       {user?.name || "Zippy Rider"}
                     </p>
-                    <p className="text-[11px] text-slate-400 truncate">
+                    <p className="text-[11px] text-stone-400 truncate">
                       {user?.email}
                     </p>
                     {profile && (
-                      <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
+                      <div className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-stone-500">
                         {profile.isVerified ? (
                           <>
-                            <BiCheckCircle className="h-3.5 w-3.5 text-slate-700" />
-                            <span>Verified</span>
+                            <BiCheckCircle className="h-3.5 w-3.5 text-emerald-600" />
+                            <span className="text-emerald-700">Verified partner</span>
                           </>
                         ) : (
                           <>
-                            <BiTime className="h-3.5 w-3.5 text-slate-400" />
-                            <span>Pending</span>
+                            <BiTime className="h-3.5 w-3.5 text-amber-500" />
+                            <span>Verification pending</span>
                           </>
                         )}
                       </div>
@@ -170,7 +179,7 @@ const RiderHeader = ({
                       type="button"
                       disabled={loggingOut}
                       onClick={handleLogout}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-stone-600 hover:text-rose-600 hover:bg-rose-50 transition disabled:opacity-50"
                     >
                       <BiLogOut className="h-4 w-4" />
                       {loggingOut ? "Signing out..." : "Logout"}

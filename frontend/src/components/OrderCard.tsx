@@ -99,28 +99,32 @@ const OrderCard = ({ order, onStatusUpdate }: props) => {
 
       <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
         <span className="text-slate-500 capitalize">
-          Payment: {order.paymentStatus}
+          Payment:{" "}
+          {order.paymentMethod === "cod"
+            ? `COD (${order.paymentStatus})`
+            : order.paymentStatus}
         </span>
         <span className="font-bold text-slate-900 text-sm">
           ₹{order.totalAmount}
         </span>
       </div>
 
-      {order.paymentStatus === "paid" && actions.length > 0 && (
-        <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-100">
-          {actions.map((status) => (
-            <button
-              key={status}
-              type="button"
-              disabled={loading}
-              onClick={() => updateStatus(status)}
-              className="rounded-xl bg-orange-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-orange-700 shadow-xs disabled:opacity-50 transition"
-            >
-              Mark as {status.replaceAll("_", " ")}
-            </button>
-          ))}
-        </div>
-      )}
+      {(order.paymentStatus === "paid" || order.paymentMethod === "cod") &&
+        actions.length > 0 && (
+          <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-100">
+            {actions.map((status) => (
+              <button
+                key={status}
+                type="button"
+                disabled={loading}
+                onClick={() => updateStatus(status)}
+                className="rounded-xl bg-orange-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-orange-700 shadow-xs disabled:opacity-50 transition"
+              >
+                Mark as {status.replaceAll("_", " ")}
+              </button>
+            ))}
+          </div>
+        )}
 
       {order.status === "ready_for_rider" && retryVisible && (
         <div className="pt-1">

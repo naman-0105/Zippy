@@ -353,7 +353,7 @@ export const verifyDeliveryOtp = TryCatch(
     }
 
     const { orderId } = req.params;
-    const { otp } = req.body;
+    const { otp, cashCollected } = req.body;
 
     if (!orderId || typeof orderId !== "string") {
       return res.status(400).json({ message: "Order ID is required" });
@@ -365,12 +365,12 @@ export const verifyDeliveryOtp = TryCatch(
 
     try {
       const outcome = await runInTransaction(async (session) => {
-        // Verify OTP & mark order delivered (does NOT alter COD paymentStatus).
         const verifyResult = await verifyOrderDeliveryOtp(
           {
             orderId,
             riderId: rider._id.toString(),
             otp,
+            cashCollected: Boolean(cashCollected),
           },
           session
         );

@@ -8,6 +8,7 @@ export interface IOrder extends Document {
   riderPhone: number | null;
   riderName: string | null;
   distance: number;
+  deliveryDistanceKm?: number;
   riderAmount: number;
 
   items: {
@@ -90,6 +91,9 @@ const OrderSchema = new Schema<IOrder>(
     distance: {
       type: Number,
       required: true,
+    },
+    deliveryDistanceKm: {
+      type: Number,
     },
 
     items: [

@@ -6,6 +6,7 @@ import Restaurant, { IRestaurant } from "../restaurant/restaurant.model.js";
 import TryCatch from "../../shared/middlewares/tryCatch.js";
 import { AuthenticatedRequest } from "../../shared/middlewares/isAuth.js";
 import { emitToRestaurant, emitToUser } from "../../realtime/socket.js";
+import { calculateRoadDistance } from "../rider/googleRoutes.js";
 import {
   buildVisibleOrdersFilter,
   clearPurchasedItemsFromCart,
@@ -13,26 +14,18 @@ import {
   notifyOrderReadyForRider,
 } from "./order.service.js";
 
-const getDistanceKm = (
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number
-): number => {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return +(R * c).toFixed(2);
-};
+const isValidCoordinatePair = (
+  lng: unknown,
+  lat: unknown
+): lng is number =>
+  typeof lng === "number" &&
+  typeof lat === "number" &&
+  Number.isFinite(lng) &&
+  Number.isFinite(lat) &&
+  lat >= -90 &&
+  lat <= 90 &&
+  lng >= -180 &&
+  lng <= 180;
 
 export const createOrder = TryCatch(async (req: AuthenticatedRequest, res) => {
   const user = req.user;
@@ -92,12 +85,17 @@ export const createOrder = TryCatch(async (req: AuthenticatedRequest, res) => {
     });
   }
 
-  const distance = getDistanceKm(
-    address.location.coordinates[1],
-    address.location.coordinates[0],
-    restaurant.autoLocation.coordinates[1],
-    restaurant.autoLocation.coordinates[0]
-  );
+  const [longitude, latitude] = address.location.coordinates;
+  const [restLongitude, restLatitude] = restaurant.autoLocation.coordinates;
+
+  if (
+    !isValidCoordinatePair(longitude, latitude) ||
+    !isValidCoordinatePair(restLongitude, restLatitude)
+  ) {
+    return res.status(400).json({
+      message: "Invalid restaurant or delivery coordinates",
+    });
+  }
 
   let subtotal = 0;
 
@@ -122,12 +120,9 @@ export const createOrder = TryCatch(async (req: AuthenticatedRequest, res) => {
   const platfromFee = 7;
   const totalAmount = subtotal + deliveryFee + platfromFee;
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-  const [longitude, latitude] = address.location.coordinates;
-  const riderAmount = Math.ceil(distance) * 17;
   const deliveryOtp = Math.floor(1000 + Math.random() * 9000).toString();
   const isCod = paymentMethod === "cod";
 
-  // Prevent duplicate order creation on retry if an unexpired pending online order matches
   if (!isCod) {
     const existingPendingOrder = await Order.findOne({
       userId: user._id.toString(),
@@ -165,12 +160,33 @@ export const createOrder = TryCatch(async (req: AuthenticatedRequest, res) => {
     }
   }
 
+  const routeResult = await calculateRoadDistance({
+    origin: { latitude: restLatitude, longitude: restLongitude },
+    destination: { latitude, longitude },
+  });
+
+  if (
+    routeResult.isFallback ||
+    routeResult.status !== "OK" ||
+    !Number.isFinite(routeResult.distanceMeters) ||
+    routeResult.distanceMeters < 0
+  ) {
+    return res.status(503).json({
+      message:
+        "Unable to calculate delivery road distance right now. Please try again.",
+    });
+  }
+
+  const deliveryDistanceKm = +(routeResult.distanceMeters / 1000).toFixed(2);
+  const riderAmount = Math.ceil(deliveryDistanceKm) * 17;
+
   const order = await Order.create({
     userId: user._id.toString(),
     restaurantId: restaurantId.toString(),
     restaurantName: restaurant.name,
     riderId: null,
-    distance,
+    distance: deliveryDistanceKm,
+    deliveryDistanceKm,
     riderAmount,
     items: orderItems,
     subtotal,
@@ -242,6 +258,13 @@ export const fetchRestaurantOrders = TryCatch(
 
 const ALLOWED_STATUSES = ["accepted", "preparing", "ready_for_rider"] as const;
 
+const VALID_TRANSITIONS: Record<string, readonly string[]> = {
+  placed: ["accepted"],
+  accepted: ["preparing"],
+  preparing: ["ready_for_rider"],
+  ready_for_rider: ["ready_for_rider"],
+};
+
 export const updateOrderStatus = TryCatch(
   async (req: AuthenticatedRequest, res) => {
     const user = req.user;
@@ -286,6 +309,13 @@ export const updateOrderStatus = TryCatch(
     if (restaurant.ownerId !== user._id.toString()) {
       return res.status(401).json({
         message: "You are not allowed to update this order",
+      });
+    }
+
+    const allowedNext = VALID_TRANSITIONS[order.status] || [];
+    if (!allowedNext.includes(status)) {
+      return res.status(400).json({
+        message: `Cannot change order status from ${order.status} to ${status}`,
       });
     }
 

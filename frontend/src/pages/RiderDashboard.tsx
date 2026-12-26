@@ -7,17 +7,15 @@ import toast from "react-hot-toast";
 import {
   BiUpload,
   BiCycling,
-  BiRadar,
-  BiVolumeFull,
   BiShieldQuarter,
 } from "react-icons/bi";
 import type { IOrder } from "../types";
 import RiderHeader from "../components/RiderHeader";
-import RiderOverviewStats from "../components/RiderOverviewStats";
-import RiderOrderRequest from "../components/RiderOrderRequest";
+import RiderOrderRequest, {
+  type IncomingOffer,
+} from "../components/RiderOrderRequest";
 import RiderCurrentOrder from "../components/RiderCurrentOrder";
 import RiderOrderMap from "../components/RiderOrderMap";
-import RiderShiftInfo from "../components/RiderShiftInfo";
 
 interface IRider {
   _id: string;
@@ -48,7 +46,7 @@ const RiderDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState(false);
 
-  const [incomingOrders, setIncomingOrders] = useState<string[]>([]);
+  const [incomingOrders, setIncomingOrders] = useState<IncomingOffer[]>([]);
   const [currentOrder, setCurrentOrder] = useState<IOrder | null>(null);
 
   const [audioUnlocked, setAudioUnlocked] = useState(false);
@@ -117,9 +115,11 @@ const RiderDashboard = () => {
   useEffect(() => {
     if (!socket) return;
 
-    const onOrderAvailable = ({ orderId }: { orderId: string }) => {
+    const onOrderAvailable = (offer: IncomingOffer) => {
+      if (!offer?.orderId) return;
+
       setIncomingOrders((prev) =>
-        prev.includes(orderId) ? prev : [...prev, orderId]
+        prev.some((o) => o.orderId === offer.orderId) ? prev : [...prev, offer]
       );
 
       if (audioUnlocked && audioRef.current) {
@@ -127,9 +127,15 @@ const RiderDashboard = () => {
         audioRef.current.play().catch(() => {});
       }
 
+      const timeoutMs = offer.offerExpiresAt
+        ? Math.max(1000, new Date(offer.offerExpiresAt).getTime() - Date.now())
+        : 20000;
+
       setTimeout(() => {
-        setIncomingOrders((prev) => prev.filter((id) => id !== orderId));
-      }, 20000);
+        setIncomingOrders((prev) =>
+          prev.filter((o) => o.orderId !== offer.orderId)
+        );
+      }, timeoutMs);
     };
 
     socket.on("order:available", onOrderAvailable);
@@ -284,15 +290,15 @@ const RiderDashboard = () => {
 
   if (user?.role !== "rider") {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 px-4">
-        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
-            <BiShieldQuarter className="h-7 w-7" />
+      <div className="flex min-h-[70vh] items-center justify-center bg-stone-50 px-4">
+        <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xs">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+            <BiShieldQuarter className="h-6 w-6" />
           </div>
-          <h2 className="text-xl font-extrabold text-slate-800">
+          <h2 className="text-lg font-bold text-stone-900">
             Courier Access Only
           </h2>
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-1.5 text-sm text-stone-500">
             This portal is reserved for registered Zippy delivery partners.
           </p>
         </div>
@@ -302,10 +308,10 @@ const RiderDashboard = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-stone-50">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-stone-200 border-t-orange-600" />
-        <p className="text-sm font-semibold tracking-wide text-slate-500">
-          Loading courier dashboard...
+        <p className="text-xs font-semibold text-stone-500">
+          Loading dashboard...
         </p>
       </div>
     );
@@ -313,7 +319,7 @@ const RiderDashboard = () => {
 
   if (!profile) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="min-h-screen bg-stone-50">
         <RiderHeader
           profile={null}
           toggling={false}
@@ -323,19 +329,19 @@ const RiderDashboard = () => {
           hasActiveOrder={false}
         />
         <div className="mx-auto max-w-lg px-4 py-12 sm:px-6">
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8 space-y-6">
+          <div className="space-y-5 rounded-2xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8">
             <div>
-              <h1 className="mt-2 text-2xl font-black text-slate-900 tracking-tight">
+              <h1 className="text-xl font-bold tracking-tight text-stone-900">
                 Complete Registration
               </h1>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-stone-500">
                 Provide your identification and contact details to start delivering with Zippy.
               </p>
             </div>
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="mb-1 block text-xs font-semibold text-stone-700">
                   Aadhar Number
                 </label>
                 <input
@@ -344,12 +350,12 @@ const RiderDashboard = () => {
                   placeholder="12-digit Aadhar number"
                   value={aadharNumber}
                   onChange={(e) => setaadharNumber(e.target.value.replace(/\D/g, ""))}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-800 outline-none transition focus:border-orange-600 focus:bg-white focus:ring-4 focus:ring-orange-50"
+                  className="w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-2.5 text-sm text-stone-800 outline-none transition focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-100"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="mb-1 block text-xs font-semibold text-stone-700">
                   Contact Phone Number
                 </label>
                 <input
@@ -358,12 +364,12 @@ const RiderDashboard = () => {
                   placeholder="10-digit mobile number"
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ""))}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-800 outline-none transition focus:border-orange-600 focus:bg-white focus:ring-4 focus:ring-orange-50"
+                  className="w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-2.5 text-sm text-stone-800 outline-none transition focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-100"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="mb-1 block text-xs font-semibold text-stone-700">
                   Driving License Number
                 </label>
                 <input
@@ -371,19 +377,19 @@ const RiderDashboard = () => {
                   placeholder="e.g. DL-0420110012345"
                   value={drivingLicenseNumber}
                   onChange={(e) => setDrivingLicenseNumber(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-800 outline-none transition focus:border-orange-600 focus:bg-white focus:ring-4 focus:ring-orange-50"
+                  className="w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-2.5 text-sm text-stone-800 outline-none transition focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-100"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="mb-1 block text-xs font-semibold text-stone-700">
                   Courier Photo / ID
                 </label>
-                <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 p-4 transition hover:border-orange-400 hover:bg-orange-50/20">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
+                <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-stone-300 bg-stone-50 p-3.5 transition hover:border-orange-400 hover:bg-orange-50/20">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
                     <BiUpload className="h-5 w-5" />
                   </div>
-                  <span className="text-xs font-semibold text-slate-600 truncate">
+                  <span className="truncate text-xs font-semibold text-stone-600">
                     {image ? image.name : "Select photo to upload"}
                   </span>
                   <input
@@ -399,7 +405,7 @@ const RiderDashboard = () => {
                 type="button"
                 disabled={submitting}
                 onClick={handleProfileSubmit}
-                className="mt-4 w-full rounded-xl bg-orange-600 py-3.5 text-sm font-bold text-white shadow-md shadow-orange-200 hover:bg-orange-700 disabled:opacity-50 transition-all cursor-pointer"
+                className="w-full rounded-xl bg-orange-600 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-orange-700 disabled:opacity-50"
               >
                 {submitting ? "Submitting Registration..." : "Register as Rider"}
               </button>
@@ -411,7 +417,7 @@ const RiderDashboard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/60 pb-16">
+    <div className="min-h-screen bg-stone-50/60 pb-16">
       <RiderHeader
         profile={profile}
         toggling={toggling}
@@ -421,79 +427,48 @@ const RiderDashboard = () => {
         hasActiveOrder={Boolean(currentOrder)}
       />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
-        {!audioUnlocked && (
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-slate-800 shadow-xs">
-            <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-                <BiVolumeFull className="h-4 w-4" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-slate-800">
-                  Enable Sound Notifications
-                </p>
-                <p className="text-xs text-slate-500">
-                  Allow audio alerts to hear incoming 20s delivery offers.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={unlockAudio}
-              className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition self-end sm:self-auto"
-            >
-              Enable Sound
-            </button>
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        {!profile.isVerified && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs font-medium text-amber-900">
+            Your rider account is pending admin verification. You&apos;ll be able to go online once approved.
           </div>
         )}
 
-        <RiderOverviewStats
-          isAvailable={profile.isAvailble}
-          isVerified={profile.isVerified}
-          currentOrder={currentOrder}
-          toggling={toggling}
-          onToggleAvailability={toggleAvailiblity}
-        />
-
         {profile.isAvailble && incomingOrders.length > 0 && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Incoming Offers ({incomingOrders.length})
-              </h2>
-            </div>
+          <section className="space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500">
+              Available Requests ({incomingOrders.length})
+            </h2>
             <div className="space-y-3">
-              {incomingOrders.map((id) => (
+              {incomingOrders.map((offer) => (
                 <RiderOrderRequest
-                  key={id}
-                  orderId={id}
+                  key={offer.orderId}
+                  offer={offer}
                   onAccepted={() => {
                     setIncomingOrders((prev) =>
-                      prev.filter((orderId) => orderId !== id)
+                      prev.filter((o) => o.orderId !== offer.orderId)
                     );
                     fetchProfile();
                     fetchCurrentOrder();
                   }}
                   onDeclined={() => {
                     setIncomingOrders((prev) =>
-                      prev.filter((orderId) => orderId !== id)
+                      prev.filter((o) => o.orderId !== offer.orderId)
                     );
                   }}
                 />
               ))}
             </div>
-          </div>
+          </section>
         )}
 
         {currentOrder ? (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Active Delivery
-              </h2>
-            </div>
+          <section className="space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500">
+              Active Delivery
+            </h2>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
               <div className="lg:col-span-7">
                 <RiderCurrentOrder
                   order={currentOrder}
@@ -504,29 +479,29 @@ const RiderDashboard = () => {
                 />
               </div>
 
-              <div className="lg:col-span-5 space-y-4">
+              <div className="lg:col-span-5">
                 <RiderOrderMap order={currentOrder} />
               </div>
             </div>
-          </div>
+          </section>
         ) : (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-slate-50 border border-slate-100 text-slate-500 mb-3">
-              <BiRadar
-                className={`h-6 w-6 ${
-                  profile.isAvailble ? "animate-spin text-slate-700" : "text-slate-400"
+          <section className="rounded-2xl border border-stone-200 bg-white px-6 py-12 text-center shadow-xs">
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-stone-100 text-stone-500">
+              <BiCycling
+                className={`h-5 w-5 ${
+                  profile.isAvailble ? "text-emerald-600" : "text-stone-400"
                 }`}
               />
             </div>
-            <h3 className="text-sm sm:text-base font-bold text-slate-900">
+            <h2 className="text-sm font-bold text-stone-900">
               {profile.isAvailble
-                ? "Waiting for Delivery Requests..."
-                : "You Are Currently Offline"}
-            </h3>
-            <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500 leading-relaxed">
+                ? "Waiting for delivery requests"
+                : "You're currently offline"}
+            </h2>
+            <p className="mx-auto mt-1 max-w-xs text-xs text-stone-500">
               {profile.isAvailble
-                ? "You are online and eligible for orders within 5 km. Keep this tab open to receive dispatches."
-                : "Turn online when ready to receive new delivery dispatches."}
+                ? "You're online and ready to receive nearby orders."
+                : "Go online to start receiving delivery requests."}
             </p>
 
             {!profile.isAvailble && profile.isVerified && (
@@ -534,15 +509,13 @@ const RiderDashboard = () => {
                 type="button"
                 onClick={toggleAvailiblity}
                 disabled={toggling}
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 transition"
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-orange-700 disabled:opacity-50"
               >
-                <BiCycling className="h-4 w-4" />
                 {toggling ? "Updating..." : "Go Online"}
               </button>
             )}
-          </div>
+          </section>
         )}
-        <RiderShiftInfo />
       </main>
     </div>
   );

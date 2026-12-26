@@ -377,10 +377,15 @@ export const updateOrderStatusByRider = async (orderId: string) => {
 };
 
 export const verifyDeliveryOtp = async (
-  params: { orderId: string; riderId: string; otp: string | number },
+  params: {
+    orderId: string;
+    riderId: string;
+    otp: string | number;
+    cashCollected?: boolean;
+  },
   session?: ClientSession
 ) => {
-  const { orderId, riderId, otp } = params;
+  const { orderId, riderId, otp, cashCollected } = params;
 
   const findQuery = Order.findById(orderId);
   if (session) findQuery.session(session);
@@ -422,10 +427,22 @@ export const verifyDeliveryOtp = async (
     };
   }
 
+  if (order.paymentMethod === "cod" && cashCollected !== true) {
+    return {
+      ok: false as const,
+      status: 400,
+      message: "Please confirm cash collection before completing COD delivery",
+    };
+  }
+
   order.deliveryOtpVerified = true;
   order.deliveryOtpVerifiedAt = new Date();
   order.deliveredAt = new Date();
   order.status = "delivered";
+
+  if (order.paymentMethod === "cod" && cashCollected === true) {
+    order.paymentStatus = "paid";
+  }
 
   await order.save(session ? { session } : undefined);
 
@@ -473,6 +490,56 @@ export const markOrderDelayed = async (orderId: string) => {
   });
 
   return { ok: true as const, order };
+};
+
+export const getOrderOfferPreview = async (orderId: string) => {
+  if (!mongoose.Types.ObjectId.isValid(orderId)) {
+    return null;
+  }
+
+  const order = await Order.findById(orderId)
+    .select(
+      "restaurantId restaurantName riderAmount deliveryDistanceKm items paymentMethod totalAmount deliveryAddress.fromattedAddress"
+    )
+    .lean();
+
+  if (!order) {
+    return null;
+  }
+
+  const restaurant = mongoose.Types.ObjectId.isValid(order.restaurantId)
+    ? await Restaurant.findById(order.restaurantId)
+        .select("autoLocation.formattedAddress")
+        .lean()
+    : null;
+
+  const fullAddress = order.deliveryAddress?.fromattedAddress || "";
+  const addressParts = fullAddress
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const deliveryArea =
+    addressParts.length > 2
+      ? addressParts.slice(-3).join(", ")
+      : addressParts.slice(-2).join(", ") || "";
+
+  const itemCount = Array.isArray(order.items)
+    ? order.items.reduce((sum, item) => sum + (Number(item.quauntity) || 0), 0)
+    : 0;
+
+  return {
+    restaurantName: order.restaurantName,
+    restaurantAddress: restaurant?.autoLocation?.formattedAddress || "",
+    deliveryArea,
+    riderAmount: order.riderAmount,
+    ...(typeof order.deliveryDistanceKm === "number"
+      ? { deliveryDistanceKm: order.deliveryDistanceKm }
+      : {}),
+    itemCount,
+    paymentMethod: order.paymentMethod,
+    ...(order.paymentMethod === "cod" ? { codAmount: order.totalAmount } : {}),
+  };
 };
 
 export const getOrderMatchingEligibility = async (orderId: string) => {
