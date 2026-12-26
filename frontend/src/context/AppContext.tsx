@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -73,6 +74,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   const [realLocation, setRealLocation] = useState<LocationData | null>(null);
   const [realCity, setRealCity] = useState("Your Location");
   const [isDemoLocation, setIsDemoLocation] = useState(false);
+  const isDemoLocationRef = useRef(false);
   const [locationError, setLocationError] = useState<string | null>(null);
 
   const requestUserLocation = () => {
@@ -111,7 +113,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
           setRealLocation(userLoc);
           setRealCity(resolvedCity);
 
-          if (!isDemoLocation) {
+          if (!isDemoLocationRef.current) {
             setLocation(userLoc);
             setCity(resolvedCity);
           }
@@ -125,7 +127,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
           setRealLocation(fallbackLoc);
           setRealCity("Your Location");
 
-          if (!isDemoLocation) {
+          if (!isDemoLocationRef.current) {
             setLocation(fallbackLoc);
             setCity("Your Location");
           }
@@ -135,7 +137,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
       (error) => {
         setLoadingLocation(false);
         setLocationError(error.message || "Unable to retrieve your location.");
-        if (!isDemoLocation && !location) {
+        if (!isDemoLocationRef.current && !location) {
           setCity("Location Unavailable");
         }
       },
@@ -149,6 +151,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
       longitude: 80.0272,
       formattedAddress: "Gnan Marg, Sri City, Andhra Pradesh 517646, India",
     };
+    isDemoLocationRef.current = true;
     setLocation(demoLoc);
     setCity("Sri City (Demo)");
     setIsDemoLocation(true);
@@ -157,6 +160,7 @@ export const AppProvider = ({ children }: AppProviderProps) => {
   };
 
   const restoreRealLocation = () => {
+    isDemoLocationRef.current = false;
     setIsDemoLocation(false);
     if (realLocation) {
       setLocation(realLocation);

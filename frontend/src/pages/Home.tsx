@@ -87,6 +87,16 @@ const Home = () => {
     );
   }
 
+  const switchToDemoButton = (
+    <button
+      onClick={setDemoLocation}
+      className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+    >
+      <BiCompass className="h-3.5 w-3.5 text-orange-600" />
+      Switch to Demo
+    </button>
+  );
+
   if (!location) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 py-12 text-center">
@@ -113,6 +123,7 @@ const Home = () => {
               <BiRefresh className="h-4 w-4" />
               Retry Location
             </button>
+            {switchToDemoButton}
           </div>
         </div>
       </div>
@@ -122,28 +133,24 @@ const Home = () => {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {isDemoLocation && (
-        <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-amber-900 shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-200/70 text-amber-800">
-              <BiMapPin className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-extrabold text-slate-900">
-                  Demo Mode Active: Sri City
-                </span>
-                <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">
-                  Demo
-                </span>
-              </div>
-              <p className="text-xs font-medium text-slate-600">
-                Browsing 7+ seeded fictional restaurants within 5 km (13.5558° N, 80.0272° E). Discover restaurants, add items to cart, and test the real checkout flow.
-              </p>
-            </div>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 shadow-xs">
+          <div className="flex min-w-0 items-center gap-2 text-xs text-stone-600 sm:text-sm">
+            <span
+              className="h-2 w-2 shrink-0 rounded-full bg-amber-500"
+              aria-hidden="true"
+            />
+            <span className="font-semibold text-stone-900">Sri City</span>
+            <span className="text-stone-300" aria-hidden="true">
+              ·
+            </span>
+            <span className="truncate text-xs text-stone-500">
+              Browsing demo restaurants within 5 km
+            </span>
           </div>
           <button
+            type="button"
             onClick={restoreRealLocation}
-            className="self-end sm:self-auto shrink-0 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs transition hover:bg-amber-100/50"
+            className="shrink-0 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-100 hover:text-stone-900"
           >
             Return to My Location
           </button>
@@ -158,43 +165,29 @@ const Home = () => {
           </p>
         </div>
       ) : restaurants.length > 0 ? (
-        <>
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 xl:gap-8">
-            {restaurants.map((res) => {
-              const [resLng, resLat] = res.autoLocation.coordinates;
+        <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 xl:gap-8">
+          {restaurants.map((res) => {
+            const [resLng, resLat] = res.autoLocation.coordinates;
 
-              const distance = getDistanceKm(
-                location.latitude,
-                location.longitude,
-                resLat,
-                resLng
-              );
+            const distance = getDistanceKm(
+              location.latitude,
+              location.longitude,
+              resLat,
+              resLng
+            );
 
-              return (
-                <RestaurantCard
-                  key={res._id}
-                  id={res._id}
-                  name={res.name}
-                  image={res.image ?? ""}
-                  distance={`${distance}`}
-                  isOpen={res.isOpen}
-                />
-              );
-            })}
-          </div>
-
-          {!isDemoLocation && (
-            <div className="mt-12 flex justify-center">
-              <button
-                onClick={setDemoLocation}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-              >
-                <BiCompass className="h-3.5 w-3.5 text-orange-600" />
-                Switch to Demo
-              </button>
-            </div>
-          )}
-        </>
+            return (
+              <RestaurantCard
+                key={res._id}
+                id={res._id}
+                name={res.name}
+                image={res.image ?? ""}
+                distance={`${distance}`}
+                isOpen={res.isOpen}
+              />
+            );
+          })}
+        </div>
       ) : (
         <div className="flex min-h-[40vh] flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50/50 p-8 text-center transition-all hover:bg-slate-50">
           <p className="text-xl font-extrabold text-slate-800">
@@ -227,6 +220,10 @@ const Home = () => {
             )}
           </div>
         </div>
+      )}
+
+      {!loading && !isDemoLocation && (
+        <div className="mt-8 flex justify-center">{switchToDemoButton}</div>
       )}
     </div>
   );

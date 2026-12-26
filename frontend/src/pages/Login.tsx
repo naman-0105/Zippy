@@ -12,7 +12,7 @@ const Login = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const { setUser, setIsAuth } = useAppData();
+  const { setUser, setIsAuth, setDemoLocation } = useAppData();
 
   const roleParam = searchParams.get("role");
   const targetRole =
@@ -78,6 +78,9 @@ const Login = () => {
       toast.success(result.data.message || "Logged in as Demo User");
       setUser(loggedInUser);
       setIsAuth(true);
+      if (targetRole === "customer") {
+        setDemoLocation();
+      }
       navigate("/");
     } catch (error) {
       console.error(error);
