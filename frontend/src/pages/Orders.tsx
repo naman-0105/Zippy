@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useSocket } from "../context/SocketContext";
 import axios from "axios";
 import { restaurantService } from "../main";
+import { BiReceipt } from "react-icons/bi";
 
 const ACTIVE_STATUSES = [
   "placed",
@@ -15,9 +16,12 @@ const ACTIVE_STATUSES = [
   "delayed",
 ];
 
+type OrderTab = "active" | "completed";
+
 const Orders = () => {
   const [orders, setOrders] = useState<IOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<OrderTab>("active");
   const navigate = useNavigate();
   const { socket } = useSocket();
 
@@ -54,44 +58,114 @@ const Orders = () => {
       socket.off("order:rider_assigned", onOrderUpdate);
     };
   }, [socket]);
-if (loading) {
+
+  if (loading) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-stone-200 border-t-orange-600"></div>
-        <p className="text-sm font-semibold tracking-wide text-slate-500">Loading orders...</p>
+        <p className="text-sm font-semibold tracking-wide text-stone-500">
+          Loading orders...
+        </p>
       </div>
     );
   }
 
   if (orders.length === 0) {
     return (
-      <div className="mx-auto flex min-h-[60vh] max-w-4xl flex-col items-center justify-center px-4">
-        <div className="flex w-full flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50/50 p-8 text-center transition-all hover:bg-slate-50">
-          <p className="text-xl font-extrabold text-slate-800">No orders yet</p>
-          <p className="mt-2 text-sm font-medium text-slate-500">Looks like you haven't placed any orders.</p>
+      <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 text-center">
+        <div className="w-full rounded-2xl border border-stone-200 bg-white px-6 py-10 shadow-xs">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-stone-100 text-stone-500">
+            <BiReceipt className="h-6 w-6" />
+          </div>
+          <p className="text-lg font-bold text-stone-900">No orders yet</p>
+          <p className="mt-1.5 text-sm text-stone-500">
+            Looks like you haven&apos;t placed any orders yet.
+          </p>
         </div>
       </div>
     );
   }
 
   const activeOrders = orders.filter((o) => ACTIVE_STATUSES.includes(o.status));
-  const completedOrders = orders.filter(
-    (o) => !ACTIVE_STATUSES.includes(o.status)
-  );
+  const completedOrders = orders.filter((o) => o.status === "delivered");
+  const cancelledOrders = orders.filter((o) => o.status === "cancelled");
+
+  const visibleOrders =
+    activeTab === "active" ? activeOrders : completedOrders;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">My Orders</h1>
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">
+          My Orders
+        </h1>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-bold text-slate-800">Active Orders</h2>
-        {activeOrders.length === 0 ? (
-          <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-6">
-            <p className="text-sm font-medium text-slate-500">No active orders</p>
-          </div>
-        ) : (
+        <div
+          role="tablist"
+          aria-label="Order status tabs"
+          className="inline-flex w-full rounded-xl border border-stone-200 bg-stone-100 p-1 sm:w-auto"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "active"}
+            onClick={() => setActiveTab("active")}
+            className={`flex-1 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer transition sm:flex-none sm:text-sm ${
+              activeTab === "active"
+                ? "bg-white text-orange-600 shadow-xs"
+                : "text-stone-600 hover:text-stone-900"
+            }`}
+          >
+            Active Orders ({activeOrders.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "completed"}
+            onClick={() => setActiveTab("completed")}
+            className={`flex-1 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer transition sm:flex-none sm:text-sm ${
+              activeTab === "completed"
+                ? "bg-white text-orange-600 shadow-xs"
+                : "text-stone-600 hover:text-stone-900"
+            }`}
+          >
+            Completed Orders ({completedOrders.length})
+          </button>
+        </div>
+      </div>
+
+      {visibleOrders.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-stone-200 bg-stone-50/50 px-6 py-10 text-center">
+          <p className="text-sm font-semibold text-stone-700">
+            {activeTab === "active"
+              ? "No active orders"
+              : "No completed orders yet"}
+          </p>
+          <p className="mt-1 text-xs text-stone-500">
+            {activeTab === "active"
+              ? "Orders currently being prepared or delivered will appear here."
+              : "Your delivered orders will appear here once completed."}
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {visibleOrders.map((order) => (
+            <OrderRow
+              key={order._id}
+              order={order}
+              onClick={() => navigate(`/order/${order._id}`)}
+            />
+          ))}
+        </div>
+      )}
+
+      {cancelledOrders.length > 0 && (
+        <section className="space-y-3 border-t border-stone-200 pt-6">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-stone-500">
+            Cancelled Orders ({cancelledOrders.length})
+          </h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            {activeOrders.map((order) => (
+            {cancelledOrders.map((order) => (
               <OrderRow
                 key={order._id}
                 order={order}
@@ -99,34 +173,14 @@ if (loading) {
               />
             ))}
           </div>
-        )}
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-bold text-slate-800">Completed Orders</h2>
-        {completedOrders.length === 0 ? (
-          <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-6">
-            <p className="text-sm font-medium text-slate-500">No completed orders</p>
-          </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {completedOrders.map((order) => (
-              <OrderRow
-                key={order._id}
-                order={order}
-                onClick={() => navigate(`/order/${order._id}`)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 };
 
 export default Orders;
 
-// component Order row
 const OrderRow = ({
   order,
   onClick,
@@ -134,38 +188,45 @@ const OrderRow = ({
   order: IOrder;
   onClick: () => void;
 }) => {
-return (
+  const statusBadgeClass = ACTIVE_STATUSES.includes(order.status)
+    ? "bg-orange-50 text-orange-700"
+    : order.status === "cancelled"
+    ? "bg-red-50 text-red-600"
+    : "bg-stone-100 text-stone-600";
+
+  return (
     <div
-      className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-100 bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-all duration-200 hover:border-orange-200 hover:bg-stone-50 hover:shadow-md"
+      className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-stone-200 bg-white p-5 shadow-xs transition-all duration-200 hover:border-orange-200 hover:bg-stone-50"
       onClick={onClick}
     >
       <div>
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-bold text-slate-800 transition-colors group-hover:text-orange-600">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-bold text-stone-800 transition-colors group-hover:text-orange-600">
             Order #{order._id.slice(-6)}
           </p>
-          <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
-            ACTIVE_STATUSES.includes(order.status) 
-              ? "bg-orange-50 text-orange-700" 
-              : "bg-slate-100 text-slate-500"
-          }`}>
-            {order.status.replace("_", " ")}
+          <span
+            className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${statusBadgeClass}`}
+          >
+            {order.status.replaceAll("_", " ")}
           </span>
         </div>
 
-        <div className="mt-3 text-sm font-medium leading-relaxed text-slate-600 line-clamp-2">
+        <div className="mt-3 text-sm font-medium leading-relaxed text-stone-600 line-clamp-2">
           {order.items.map((item, i) => (
             <span key={i}>
-              {item.name} <span className="text-slate-400">x {item.quauntity}</span>
+              {item.name}{" "}
+              <span className="text-stone-400">x {item.quauntity}</span>
               {i < order.items.length - 1 && ", "}
             </span>
           ))}
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-sm">
-        <span className="font-bold text-slate-500">Total</span>
-        <span className="text-base font-extrabold text-slate-900">₹{order.totalAmount}</span>
+      <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-4 text-sm">
+        <span className="font-semibold text-stone-500">Total</span>
+        <span className="text-base font-extrabold text-stone-900">
+          ₹{order.totalAmount}
+        </span>
       </div>
     </div>
   );

@@ -2,10 +2,10 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { useAppData } from "../context/AppContext";
 import { useEffect, useState } from "react";
 import { CgShoppingCart } from "react-icons/cg";
-import { BiMapPin, BiSearch, BiMenu, BiX } from "react-icons/bi";
+import { BiMapPin, BiSearch, BiMenu, BiX, BiRestaurant } from "react-icons/bi";
 
 const Navbar = () => {
-  const { isAuth, city, quauntity, isDemoLocation, restoreRealLocation } =
+  const { isAuth, user, city, quauntity, isDemoLocation, restoreRealLocation } =
     useAppData();
   const currLocation = useLocation();
   const navigate = useNavigate();
@@ -13,6 +13,10 @@ const Navbar = () => {
 
   const isCustomerHomePage = isAuth && currLocation.pathname === "/";
   const isLandingPage = !isAuth && currLocation.pathname === "/";
+  const isBrowsingRestaurants =
+    currLocation.pathname === "/" ||
+    currLocation.pathname.startsWith("/restaurant/");
+  const isCustomer = isAuth && (!user?.role || user.role === "customer");
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get("search") || "");
@@ -62,6 +66,20 @@ const Navbar = () => {
         <nav className="hidden items-center gap-6 md:flex">
           {isAuth ? (
             <>
+              {isCustomer && (
+                <Link
+                  to="/"
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                    isBrowsingRestaurants
+                      ? "bg-orange-50 text-orange-600"
+                      : "text-stone-700 hover:bg-stone-100 hover:text-orange-600"
+                  }`}
+                >
+                  <BiRestaurant className="h-4 w-4" />
+                  Restaurants
+                </Link>
+              )}
+
               <Link
                 to="/cart"
                 className="group relative flex items-center justify-center rounded-lg p-2 text-stone-700 transition hover:bg-stone-100 hover:text-orange-600"
@@ -165,13 +183,20 @@ const Navbar = () => {
           <nav className="flex flex-col gap-2.5">
             {isAuth ? (
               <>
-                <Link
-                  to="/"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50"
-                >
-                  Home
-                </Link>
+                {isCustomer && (
+                  <Link
+                    to="/"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                      isBrowsingRestaurants
+                        ? "bg-orange-50 text-orange-600"
+                        : "text-stone-700 hover:bg-stone-50 hover:text-orange-600"
+                    }`}
+                  >
+                    <BiRestaurant className="h-4 w-4" />
+                    Restaurants
+                  </Link>
+                )}
                 <Link
                   to="/cart"
                   onClick={() => setMobileMenuOpen(false)}

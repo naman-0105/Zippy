@@ -6,7 +6,8 @@ import axios from "axios";
 import { restaurantService } from "../main";
 import toast from "react-hot-toast";
 import { VscLoading } from "react-icons/vsc";
-import { BiMinus, BiPlus } from "react-icons/bi";
+import { BiMinus, BiPlus, BiRestaurant } from "react-icons/bi";
+import { CgShoppingCart } from "react-icons/cg";
 import { TbTrash } from "react-icons/tb";
 
 const Cart = () => {
@@ -18,8 +19,27 @@ const Cart = () => {
 
   if (!cart || cart.length === 0) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-gray-500 text-lg">Your cart is empty</p>
+      <div className="mx-auto flex min-h-[65vh] max-w-md flex-col items-center justify-center px-4 py-12 text-center">
+        <div className="w-full rounded-2xl border border-stone-200 bg-white px-6 py-10 shadow-xs sm:px-8">
+          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-500">
+            <CgShoppingCart className="h-7 w-7" />
+          </div>
+          <h1 className="text-xl font-bold tracking-tight text-stone-900">
+            Your cart is empty
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-stone-500">
+            Looks like you haven&apos;t added anything to your cart yet. Explore
+            restaurants and find something you&apos;ll love.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            className="mt-6 inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2"
+          >
+            <BiRestaurant className="h-4 w-4" />
+            Explore Restaurants
+          </button>
+        </div>
       </div>
     );
   }
